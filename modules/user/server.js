@@ -44,7 +44,12 @@ export function startUserGrpcServer(userService, logger) {
           call.request.email,
           call.request.password,
         );
-
+        if (!result) {
+          return callback({
+            code: grpc.status.NOT_FOUND,
+            message: "User not found",
+          });
+        }
         callback(null, result);
       } catch (error) {
         logger.error({
