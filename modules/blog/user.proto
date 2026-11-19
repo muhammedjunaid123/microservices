@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package user;
+
+service UserService {
+    rpc GetNamesByIds (GetNamesByIdsRequest)
+        returns (GetNamesByIdsResponse);
+}
+
+message GetNamesByIdsRequest {
+    repeated string ids = 1;
+}
+
+message GetNamesByIdsResponse {
+    repeated UserName users = 1;
+}
+
+message UserName {
+    string id = 1;
+    string name = 2;
+}

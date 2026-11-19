@@ -1,0 +1,240 @@
+
+services:
+  # ==========================================
+  # AUTH SERVICE
+  # ==========================================
+  auth:
+    build:
+      context: ./modules/auth
+      dockerfile: Dockerfile
+    container_name: auth-server
+    restart: unless-stopped
+    init: true
+    ports:
+      - "3001:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      LOG_LEVEL: debug
+      TRUST_PROXY: "1"
+      CORS_ORIGINS: "*"
+
+      DATABASE_URL: mysql://appuser:auth_app_password@mysql1:3306/auth_db
+      DB_HOST: mysql1
+      DB_PORT: 3306
+      DB_USER: appuser
+      DB_PASSWORD: auth_app_password
+      DB_NAME: auth_db
+      DATABASE_SSL: "false"
+
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: redispassword
+
+      JWT_SECRET: development_jwt_secret_change_before_production_123456789
+      ACCESS_TOKEN_TTL_SECONDS: 900
+      REFRESH_TOKEN_TTL_DAYS: 2
+      RATE_LIMIT_MAX: 300
+      AUTH_RATE_LIMIT_MAX: 20
+      JWT_ISSUER : auth-service
+      JWT_AUDIENCE : my-api 
+
+    depends_on:
+      mysql1:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend
+
+  # ==========================================
+  # BLOG SERVICE
+  # ==========================================
+  blog:
+    build:
+      context: ./modules/blog
+      dockerfile: Dockerfile
+    container_name: blog-server
+    restart: unless-stopped
+    init: true
+    ports:
+      - "3002:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      LOG_LEVEL: debug
+      TRUST_PROXY: "1"
+      CORS_ORIGINS: "*"
+
+      DATABASE_URL: mysql://appuser:blog_app_password@mysql2:3306/blog_db
+      DB_HOST: mysql2
+      DB_PORT: 3306
+      DB_USER: appuser
+      DB_PASSWORD: blog_app_password
+      DB_NAME: blog_db
+      DATABASE_SSL: "false"
+
+    depends_on:
+      mysql2:
+        condition: service_healthy
+    networks:
+      - backend
+
+  # ==========================================
+  # USER SERVICE
+  # ==========================================
+  user:
+    build:
+      context: ./modules/user
+      dockerfile: Dockerfile
+    container_name: user-server
+    restart: unless-stopped
+    init: true
+    ports:
+      - "3003:3000"
+      - "50051:50051"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      LOG_LEVEL: debug
+      TRUST_PROXY: "1"
+      CORS_ORIGINS: "*"
+
+      DATABASE_URL: mysql://appuser:user_app_password@mysql3:3306/user_db
+      DB_HOST: mysql3
+      DB_PORT: 3306
+      DB_USER: appuser
+      DB_PASSWORD: user_app_password
+      DB_NAME: user_db
+      DATABASE_SSL: "false"
+
+    depends_on:
+      mysql3:
+        condition: service_healthy
+    networks:
+      - backend
+
+  # ==========================================
+  # AUTH MYSQL DATABASE
+  # ==========================================
+  mysql1:
+    image: mysql:8.0
+    container_name: auth-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: auth_root_password
+      MYSQL_DATABASE: auth_db
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: auth_app_password
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - auth_mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - backend
+
+  # ==========================================
+  # BLOG MYSQL DATABASE
+  # ==========================================
+  mysql2:
+    image: mysql:8.0
+    container_name: blog-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: blog_root_password
+      MYSQL_DATABASE: blog_db
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: blog_app_password
+    ports:
+      - "127.0.0.1:3308:3306"
+    volumes:
+      - blog_mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - backend
+
+  # ==========================================
+  # USER MYSQL DATABASE
+  # ==========================================
+  mysql3:
+    image: mysql:8.0
+    container_name: user-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: user_root_password
+      MYSQL_DATABASE: user_db
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: user_app_password
+    ports:
+      - "127.0.0.1:3309:3306"
+    volumes:
+      - user_mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - backend
+
+  # ==========================================
+  # REDIS
+  # ==========================================
+  redis:
+    image: redis:7-alpine
+    container_name: application-redis
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"'
+    environment:
+      REDIS_PASSWORD: redispassword
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'redis-cli -a "$$REDIS_PASSWORD" ping 2>/dev/null | grep -q PONG'
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+
+# ==========================================
+# NETWORKS
+# ==========================================
+networks:
+  backend:
+    name: application-network
+    driver: bridge
+
+# ==========================================
+# PERSISTENT VOLUMES
+# ==========================================
+volumes:
+  auth_mysql_data:
+  blog_mysql_data:
+  user_mysql_data:
+  redis_data:
