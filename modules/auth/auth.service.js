@@ -49,15 +49,10 @@ export function createAuthService({
     // REGISTER: user module creates the user, and in the same transaction we store the
     // first refresh token. If either step fails, both are rolled back.
     async register({ name, email, password }) {
-      const { user, extra: tokens } = await userApi.createUser(
+      const { user, extra: tokens } = await grpcCall(
+        userApi.createUser.bind(userApi),
         { name, email, password },
         { afterCreate: (tx, created) => issueTokens(tx, created.id) },
-        (error, response) => {
-          if (error) {
-            logger.error({ error }, "gRPC request failed");
-            return;
-          }
-        },
       );
       return { user, ...tokens };
     },

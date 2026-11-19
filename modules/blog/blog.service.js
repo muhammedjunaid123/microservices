@@ -3,6 +3,7 @@
 // user module and are fetched through `userApi` when a response is built.
 import { blogRepository } from "./blog.repository.js";
 import { badRequest, forbidden, notFound } from "./shared/errors.js";
+import { grpcCall } from "./shared/grpc.util.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -28,23 +29,13 @@ export function createBlogService({ db, userApi, logger }) {
   // Attach author names by ASKING the user module (no cross-module DB join),
   // in one batched call per request rather than one per post.
   async function withAuthors(posts) {
-    const names = await userApi.getNamesByIds(
-      {
-        ids: posts.map((p) => p.authorId),
-      },
-      (error, response) => {
-        if (error) {
-          logger.error({ error }, "gRPC request failed");
-          return;
-        }
-
-        logger.info({ response }, "Users received");
-      },
-    );
-
+    let users = await grpcCall(userApi.getNamesByIds.bind(userApi), {
+      ids: posts.map((p) => p.authorId),
+    });
+    users = new Map(Object.entries(users.users));
     return posts.map(({ authorId, cursorTs, ...post }) => ({
       ...post,
-      author: { id: authorId, name: names.get(authorId) ?? null },
+      author: { id: authorId, name: users.get(authorId) ?? null },
     }));
   }
 
@@ -76,7 +67,7 @@ export function createBlogService({ db, userApi, logger }) {
 
     async createPost(authorId, { title, content }) {
       // The access token may outlive a deleted account by a few minutes.
-      if (!(await userApi.exists(authorId)))
+      if (!(await grpcCall(userApi.exists.bind(userApi), { id: authorId })))
         throw forbidden("Account no longer exists");
       const post = await blogRepository.create(db, {
         authorId,

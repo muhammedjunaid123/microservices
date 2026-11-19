@@ -10,6 +10,7 @@ import { createPool } from "./shared/db.js";
 import { runMigrations } from "./shared/migrate.js";
 import { userMigrations } from "./index.js";
 import { startUserGrpcServer } from "./server.js";
+import requireAuth from "./shared/jwt.js";
 
 //env
 const config = loadConfig();
@@ -28,11 +29,6 @@ await runMigrations(db, [userMigrations], logger);
 
 //change with rabbit MQ
 const eventBus = {};
-
-//auth middleware
-const requireAuth = (req, res, next) => {
-  next();
-};
 
 const user = createUserModule({ db, eventBus, logger, requireAuth });
 
@@ -87,7 +83,7 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 let shuttingDown = false;
-startUserGrpcServer(user.userService);
+startUserGrpcServer(user.userService,logger);
 
 const server = app.listen(config.PORT, () => {
   logger.info(

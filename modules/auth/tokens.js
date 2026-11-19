@@ -1,31 +1,61 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { jwtVerify, SignJWT } from 'jose';
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
-// Short-lived JWT access tokens: verified without a DB lookup on every request.
+import fs from "node:fs";
+
+import { importPKCS8, importSPKI, SignJWT, jwtVerify } from "jose";
+
+// Short-lived JWT access tokens.
+// Auth signs using private key.
+// Other services verify using public key.
+
 export function createAccessTokens(config) {
-  const key = new TextEncoder().encode(config.JWT_SECRET);
-  const options = { issuer: config.JWT_ISSUER, audience: config.JWT_AUDIENCE, algorithms: ['HS256'] };
+  const privateKeyPem = fs.readFileSync(
+    config.JWT_PRIVATE_KEY_PATH || "/run/secrets/jwt_private_key",
+    "utf8",
+  );
+
+  const privateKeyPromise = importPKCS8(privateKeyPem, "RS256");
+
+  const options = {
+    algorithms: ["RS256"],
+    issuer: config.JWT_ISSUER,
+    audience: config.JWT_AUDIENCE,
+  };
 
   return {
     ttlSeconds: config.ACCESS_TOKEN_TTL_SECONDS,
 
-    sign(userId) {
+    async sign(userId) {
+      const privateKey = await privateKeyPromise;
+
       return new SignJWT({})
-        .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
-        .setSubject(userId)
+        .setProtectedHeader({
+          alg: "RS256",
+          typ: "JWT",
+        })
+        .setSubject(String(userId))
         .setIssuer(config.JWT_ISSUER)
         .setAudience(config.JWT_AUDIENCE)
         .setIssuedAt()
         .setJti(randomUUID())
         .setExpirationTime(`${config.ACCESS_TOKEN_TTL_SECONDS}s`)
-        .sign(key);
+        .sign(privateKey);
     },
 
-    // Returns the user id, or null when the token is invalid/expired.
+    // Returns user ID or null if token is invalid/expired.
     async verify(token) {
       try {
-        const { payload } = await jwtVerify(token, key, options);
-        return typeof payload.sub === 'string' ? payload.sub : null;
+        // Verification must use the PUBLIC key.
+        const publicKeyPem = fs.readFileSync(
+          config.JWT_PUBLIC_KEY_PATH || "/run/secrets/jwt_public_key",
+          "utf8",
+        );
+
+        const publicKey = await importSPKI(publicKeyPem, "RS256");
+
+        const { payload } = await jwtVerify(token, publicKey, options);
+
+        return typeof payload.sub === "string" ? payload.sub : null;
       } catch {
         return null;
       }
@@ -33,10 +63,17 @@ export function createAccessTokens(config) {
   };
 }
 
-// Long-lived opaque refresh tokens: random, stored hashed, rotated on every use.
+// Long-lived opaque refresh tokens.
+// Store only their hashes, never the original tokens.
+
 export function newRefreshToken() {
-  const token = randomBytes(32).toString('base64url');
-  return { token, hash: hashRefreshToken(token) };
+  const token = randomBytes(32).toString("base64url");
+
+  return {
+    token,
+    hash: hashRefreshToken(token),
+  };
 }
 
-export const hashRefreshToken = (token) => createHash('sha256').update(token).digest('hex');
+export const hashRefreshToken = (token) =>
+  createHash("sha256").update(token).digest("hex");

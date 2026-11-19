@@ -10,6 +10,7 @@ import { createPool } from "./shared/db.js";
 import { runMigrations } from "./shared/migrate.js";
 import { blogMigrations } from "./index.js";
 import userApi from "./user.client.js";
+import requireAuth from "./shared/jwt.js";
 
 //env
 const config = loadConfig();
@@ -28,11 +29,6 @@ await runMigrations(db, [blogMigrations], logger);
 
 //change with rabbit MQ
 const eventBus = {};
-
-//auth middleware
-const requireAuth = (req, res, next) => {
-  next;
-};
 
 const blog = createBlogModule({ db, eventBus, userApi, requireAuth, logger });
 

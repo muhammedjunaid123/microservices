@@ -15,7 +15,7 @@ service UserService {
         returns (UserExistsResponse);
 
     rpc GetNamesByIds (GetNamesByIdsRequest)
-        returns (GetNamesByIdsResponse);
+        returns (UserMapResponse);
 }
 
 message CreateUserRequest {
@@ -49,11 +49,7 @@ message GetNamesByIdsRequest {
     repeated string ids = 1;
 }
 
-message GetNamesByIdsResponse {
-    repeated UserName users = 1;
+message UserMapResponse {
+  map<string, string> users = 1;
 }
 
-message UserName {
-    string id = 1;
-    string name = 2;
-}

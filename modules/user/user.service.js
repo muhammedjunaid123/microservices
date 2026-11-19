@@ -68,9 +68,7 @@ export function createUserService({ db, eventBus, logger }) {
       return publicUser;
     },
 
-    getUserById: (id) => {
-      userRepository.findById(db, id);
-    },
+    getUserById: (id) => userRepository.findById(db, id),
 
     async exists(id) {
       return (await userRepository.findById(db, id)) !== null;

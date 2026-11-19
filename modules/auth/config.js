@@ -56,7 +56,6 @@ const schema = z.object({
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(10_000),
   JWT_ISSUER: z.string().min(1).default("auth-service"),
-  JWT_SECRET: z.string().min(1),
   JWT_AUDIENCE: z.string().min(1).default("microservices-api"),
 });
 

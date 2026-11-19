@@ -52,9 +52,10 @@ const schema = z.object({
     .positive()
     .default(15 * 60_000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
-
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
- 
+  JWT_PUBLIC_KEY_PATH: z.string().min(1, "JWT_PUBLIC_KEY_PATH is required"),
+  JWT_ISSUER: z.string().min(1, "JWT_ISSUER is required"),
+  JWT_AUDIENCE: z.string().min(1, "JWT_AUDIENCE is required"),
 });
 
 export function loadConfig(env = process.env) {

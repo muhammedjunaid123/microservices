@@ -17,7 +17,7 @@ const packageDefinition = protoLoader.loadSync(PROTO_PATH, {
 
 const proto = grpc.loadPackageDefinition(packageDefinition);
 
-export function startUserGrpcServer(userService) {
+export function startUserGrpcServer(userService, logger) {
   const server = new grpc.Server();
 
   server.addService(proto.user.UserService.service, {
@@ -27,6 +27,10 @@ export function startUserGrpcServer(userService) {
 
         callback(null, user);
       } catch (error) {
+        logger.error({
+          err: error,
+          msg: "Credential verification failed",
+        });
         callback({
           code: grpc.status.INTERNAL,
           message: "Unable to create user",
@@ -43,6 +47,10 @@ export function startUserGrpcServer(userService) {
 
         callback(null, result);
       } catch (error) {
+        logger.error({
+          err: error,
+          msg: "Credential verification failed",
+        });
         callback({
           code: grpc.status.INTERNAL,
           message: "Credential verification failed",
@@ -60,8 +68,35 @@ export function startUserGrpcServer(userService) {
         );
         const result = await userService.getNamesByIds(call.request.ids);
 
-        callback(null, result);
+        callback(null, { users: Object.fromEntries(result) });
       } catch (error) {
+        logger.error({
+          err: error,
+          msg: "Credential verification failed",
+        });
+        callback({
+          code: grpc.status.INTERNAL,
+          message: "Credential verification failed",
+        });
+      }
+    },
+    Exists: async (call, callback) => {
+      try {
+        logger.info(
+          {
+            method: "GetNamesByIds",
+            request: call.request,
+          },
+          "Incoming gRPC request",
+        );
+        const exists = await userService.exists(call.request.id);
+
+        callback(null, { exists });
+      } catch (error) {
+        logger.error({
+          err: error,
+          msg: "Credential verification failed",
+        });
         callback({
           code: grpc.status.INTERNAL,
           message: "Credential verification failed",
