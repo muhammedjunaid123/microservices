@@ -1,5 +1,6 @@
 
 services:
+
   # ==========================================
   # AUTH SERVICE
   # ==========================================
@@ -7,9 +8,11 @@ services:
     build:
       context: ./modules/auth
       dockerfile: Dockerfile
+
     container_name: auth-server
     restart: unless-stopped
     init: true
+
     ports:
       - "3001:3000"
 
@@ -43,6 +46,9 @@ services:
       RATE_LIMIT_MAX: 300
       AUTH_RATE_LIMIT_MAX: 20
 
+      RABBITMQ_URL: amqp://appuser:rabbitmq_app_password@rabbitmq:5672
+      RABBITMQ_EXCHANGE: application.events
+
     secrets:
       - jwt_private_key
       - jwt_public_key
@@ -52,9 +58,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
 
     networks:
       - backend
+
 
   # ==========================================
   # BLOG SERVICE
@@ -63,9 +72,11 @@ services:
     build:
       context: ./modules/blog
       dockerfile: Dockerfile
+
     container_name: blog-server
     restart: unless-stopped
     init: true
+
     ports:
       - "3002:3000"
 
@@ -88,15 +99,21 @@ services:
       JWT_ISSUER: auth-service
       JWT_AUDIENCE: application-services
 
+      RABBITMQ_URL: amqp://appuser:rabbitmq_app_password@rabbitmq:5672
+      RABBITMQ_EXCHANGE: application.events
+
     secrets:
       - jwt_public_key
 
     depends_on:
       mysql2:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
 
     networks:
       - backend
+
 
   # ==========================================
   # USER SERVICE
@@ -105,9 +122,11 @@ services:
     build:
       context: ./modules/user
       dockerfile: Dockerfile
+
     container_name: user-server
     restart: unless-stopped
     init: true
+
     ports:
       - "3003:3000"
       - "50051:50051"
@@ -131,15 +150,21 @@ services:
       JWT_ISSUER: auth-service
       JWT_AUDIENCE: application-services
 
+      RABBITMQ_URL: amqp://appuser:rabbitmq_app_password@rabbitmq:5672
+      RABBITMQ_EXCHANGE: application.events
+
     secrets:
       - jwt_public_key
 
     depends_on:
       mysql3:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
 
     networks:
       - backend
+
 
   # ==========================================
   # AUTH MYSQL DATABASE
@@ -173,6 +198,7 @@ services:
     networks:
       - backend
 
+
   # ==========================================
   # BLOG MYSQL DATABASE
   # ==========================================
@@ -205,6 +231,7 @@ services:
     networks:
       - backend
 
+
   # ==========================================
   # USER MYSQL DATABASE
   # ==========================================
@@ -236,6 +263,7 @@ services:
 
     networks:
       - backend
+
 
   # ==========================================
   # REDIS
@@ -270,6 +298,44 @@ services:
     networks:
       - backend
 
+
+  # ==========================================
+  # RABBITMQ
+  # ==========================================
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: application-rabbitmq
+    restart: unless-stopped
+    init: true
+
+    hostname: application-rabbitmq
+
+    environment:
+      RABBITMQ_DEFAULT_USER: appuser
+      RABBITMQ_DEFAULT_PASS: rabbitmq_app_password
+
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    healthcheck:
+      test:
+        - CMD
+        - rabbitmq-diagnostics
+        - -q
+        - ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+    networks:
+      - backend
+
+
 # ==========================================
 # NETWORKS
 # ==========================================
@@ -277,6 +343,7 @@ networks:
   backend:
     name: application-network
     driver: bridge
+
 
 # ==========================================
 # PERSISTENT VOLUMES
@@ -286,6 +353,8 @@ volumes:
   blog_mysql_data:
   user_mysql_data:
   redis_data:
+  rabbitmq_data:
+
 
 # ==========================================
 # JWT SECRETS

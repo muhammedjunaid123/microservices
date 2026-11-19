@@ -10,6 +10,7 @@ import { createPool } from "./shared/db.js";
 import { runMigrations } from "./shared/migrate.js";
 import { authMigrations } from "./index.js";
 import userClient from "./user.client.js";
+import eventBus from "./shared/event-bus.js";
 
 //env
 const config = loadConfig();
@@ -25,9 +26,6 @@ const db = createPool(config, logger);
 
 //migration
 await runMigrations(db, [authMigrations], logger);
-
-//change with rabbit MQ
-const eventBus = {};
 
 const auth = createAuthModule({
   db,
